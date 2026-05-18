@@ -1,0 +1,7 @@
+source("attempt_1/4_tune_svm_poly.R")
+source("attempt_1/4_tune_svm_radial.R")
+source("attempt_1/4_tune_rf.R")
+source("attempt_1/4_tune_bt.R")
+source("attempt_1/4_tune_nn.R")
+source("attempt_1/4_tune_knn.R")
+source("attempt_1/4_tune_en.R")

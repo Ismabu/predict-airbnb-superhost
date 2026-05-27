@@ -8,41 +8,41 @@ library(here)
 # Handle conflicts
 tidymodels_prefer()
 
-load(here("attempt_2/results/tune_bt_lightgbm.rda"))
-load(here("attempt_2/results/tune_bt_lightgbm_wide.rda"))
+# load(here("attempt_2/results/tune_bt_lightgbm.rda"))
+# load(here("attempt_2/results/tune_bt_lightgbm_wide.rda"))
 load(here("attempt_2/results/tune_bt_lightgbm_tt.rda"))
-load(here("attempt_2/results/tune_bt_lightgbm_nn.rda"))
-load(here("attempt_2/results/tune_bt_lightgbm_na.rda"))
-load(here("attempt_2/results/tune_bt_lightgbm_tf.rda"))
-load(here("attempt_2/results/tune_bt_lightgbm_geo.rda"))
-load(here("attempt_2/results/tune_bt_lightgbm_ratio.rda"))
-load(here("attempt_2/results/tune_bt_lightgbm_all.rda"))
-load(here("attempt_2/results/tune_bt_lightgbm_oa.rda"))
-load(here("attempt_2/results/tune_bt_xg_na.rda"))
-load(here("attempt_2/results/tune_bt_lightgbm_na2.rda"))
-load(here("attempt_2/results/tune_bt_lightgbm_geo2.rda"))
-load(here("attempt_2/results/tune_bt_lightgbm_oa2.rda"))
-load(here("attempt_2/results/tune_bt_lightgbm_cor.rda"))
-load(here("attempt_2/results/tune_bt_lightgbm_len.rda"))
+# load(here("attempt_2/results/tune_bt_lightgbm_nn.rda"))
+# load(here("attempt_2/results/tune_bt_lightgbm_na.rda"))
+# load(here("attempt_2/results/tune_bt_lightgbm_tf.rda"))
+# load(here("attempt_2/results/tune_bt_lightgbm_geo.rda"))
+# load(here("attempt_2/results/tune_bt_lightgbm_ratio.rda"))
+# load(here("attempt_2/results/tune_bt_lightgbm_all.rda"))
+# load(here("attempt_2/results/tune_bt_lightgbm_oa.rda"))
+# load(here("attempt_2/results/tune_bt_xg_na.rda"))
+# load(here("attempt_2/results/tune_bt_lightgbm_na2.rda"))
+# load(here("attempt_2/results/tune_bt_lightgbm_geo2.rda"))
+# load(here("attempt_2/results/tune_bt_lightgbm_oa2.rda"))
+# load(here("attempt_2/results/tune_bt_lightgbm_cor.rda"))
+# load(here("attempt_2/results/tune_bt_lightgbm_len.rda"))
 
 
 
 model_results <- as_workflow_set(
-  bt = tune_bt_lightgbm,
-  bt_wide = tune_bt_lightgbm_wide,
+  # bt = tune_bt_lightgbm,
+  # bt_wide = tune_bt_lightgbm_wide,
   bt_tt = tune_bt_lightgbm_tt,
-  bt_na = tune_bt_lightgbm_na,
-  bt_tf = tune_bt_lightgbm_tf,
-  bt_geo= tune_bt_lightgbm_geo,
-  bt_ratio= tune_bt_lightgbm_ratio,
-  bt_all= tune_bt_lightgbm_all,
-  bt_xg_na = tune_bt_xg_na,
-  bt_oa = tune_bt_lightgbm_oa,
-  bt_na2= tune_bt_lightgbm_na2,
-  bt_geo2= tune_bt_lightgbm_geo2,
-  bt_oa2= tune_bt_lightgbm_oa2,
-  bt_cor= tune_bt_lightgbm_cor,
-  bt_len= tune_bt_lightgbm_len,
+  # bt_na = tune_bt_lightgbm_na,
+  # bt_tf = tune_bt_lightgbm_tf,
+  # bt_geo= tune_bt_lightgbm_geo,
+  # bt_ratio= tune_bt_lightgbm_ratio,
+  # bt_all= tune_bt_lightgbm_all,
+  # bt_xg_na = tune_bt_xg_na,
+  # bt_oa = tune_bt_lightgbm_oa,
+  # bt_na2= tune_bt_lightgbm_na2,
+  # bt_geo2= tune_bt_lightgbm_geo2,
+  # bt_oa2= tune_bt_lightgbm_oa2,
+  # bt_cor= tune_bt_lightgbm_cor,
+  # bt_len= tune_bt_lightgbm_len,
   
 )
 
@@ -54,8 +54,8 @@ model_results |>
   select(Model = wflow_id, MAE = mean, 'Std Error' = std_err, n) |> 
   knitr::kable()
 
-# select_best(tune_bt_lightgbm_len, metric = "mae")
-# autoplot(tune_bt_lightgbm_len, metric = "mae")
+select_best(tune_bt_lightgbm_tt, metric = "mae")
+autoplot(tune_bt_lightgbm_tt, metric = "mae")
 # autoplot(tune_bt_lightgbm_wide, metric = "mae")
 # autoplot(tune_bt_lightgbm_tf, metric = "mae")
 # autoplot(tune_bt_lightgbm_geo, metric = "mae")

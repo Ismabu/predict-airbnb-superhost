@@ -15,7 +15,8 @@ test <- read_csv("data/test.csv")
 airbnb_train <- data |> 
   select(-c(has_availability)) |>
   mutate(
-    price = parse_number(price),
+    host_is_superhost = factor(host_is_superhost, levels = c(0, 1),
+                               labels = c("No", "Yes")),
     across(where(is.character), ~na_if(.x, "N/A")),
     bathrooms_text = str_replace(bathrooms_text, "[H|h]alf-bath", "0.5"),
     bathrooms = as.numeric(str_remove_all(bathrooms_text, "[A-z]")),
@@ -45,8 +46,6 @@ airbnb_train <- data |>
     maximum_nights = ifelse(maximum_nights > 1125,
                             1125, maximum_nights)
         )
-
-
 
 airbnb_test <- test |> 
   select(-c(has_availability)) |>
@@ -87,7 +86,7 @@ airbnb_folds <- airbnb_train |>
   vfold_cv(
     v = 5,
     repeats = 3,
-    strata = price)
+    strata = host_is_superhost)
 
 ## Saving ----
 
@@ -96,12 +95,12 @@ save(airbnb_train, airbnb_test, airbnb_folds,
      file = "attempt_2/data_vars/airbnb_split_folds.rda")
 
 ## EDA ----
-# ggplot(airbnb_train, aes(cut_number(num_amenities, 3), price)) +
+# ggplot(airbnb_train, aes(cut_number(num_amenities, 3), host_is_superhost)) +
 #   geom_boxplot() +
 #   ylim(c(0, 1000))
 # 
 # 
-# ggplot(airbnb_train, aes(num_amenities, price)) +
+# ggplot(airbnb_train, aes(num_amenities, host_is_superhost)) +
 #   geom_point() +
 #   ylim(c(0, 1000))
 
@@ -143,10 +142,10 @@ save(airbnb_train, airbnb_test, airbnb_folds,
 #   select(all_of(missing_names)) |> 
 #   gg_miss_var()
 
-# ggplot(airbnb_train, aes(log10_price)) +
+# ggplot(airbnb_train, aes(log10_host_is_superhost)) +
 #   geom_histogram()
 
-# yj_obj <- bestNormalize::yeojohnson(airbnb$price)
+# yj_obj <- bestNormalize::yeojohnson(airbnb$host_is_superhost)
 # transformed_data <- yj_obj$x.t
 # 
 # hist(transformed_data, main = "Transformed", col = "skyblue")

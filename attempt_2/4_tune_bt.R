@@ -24,9 +24,9 @@ load("attempt_2/data_vars/airbnb_split_folds.rda")
 # load pre-processing/feature engineering/recipe
 
 # load("attempt_2/recipes/recipe_tree_lightgbm.rda")
-# load("attempt_2/recipes/recipe_tree_lightgbm_tt.rda")
+load("attempt_2/recipes/recipe_tree_lightgbm_tt.rda")
 # load("attempt_2/recipes/recipe_tree_lightgbm_nn.rda")
-load("attempt_2/recipes/recipe_tree_lightgbm_na.rda")
+# load("attempt_2/recipes/recipe_tree_lightgbm_na.rda")
 # load("attempt_2/recipes/recipe_tree_lightgbm_tf.rda")
 # load("attempt_2/recipes/recipe_tree_lightgbm_geo.rda")
 # load("attempt_2/recipes/recipe_tree_lightgbm_ratio.rda")
@@ -36,8 +36,8 @@ load("attempt_2/recipes/recipe_tree_lightgbm_na.rda")
 # load("attempt_2/recipes/recipe_tree_cb_na.rda")
 # load("attempt_2/recipes/recipe_tree_lightgbm_geo2.rda")
 # load("attempt_2/recipes/recipe_tree_lightgbm_oa2.rda")
-load("attempt_2/recipes/recipe_tree_lightgbm_cor.rda")
-load("attempt_2/recipes/recipe_tree_lightgbm_len.rda")
+# load("attempt_2/recipes/recipe_tree_lightgbm_cor.rda")
+# load("attempt_2/recipes/recipe_tree_lightgbm_len.rda")
 
 
 
@@ -105,54 +105,54 @@ plan(multisession, workers = 10)
 
 #### LIGHT GBM 2 (TOKENS TUNING) ##########################################
 
-# # define workflows ----
-# 
-# bt_wkflow_lightgbm_tt <- workflow() |>
-#   add_model(bt_spec) |>
-#   add_recipe(recipe_tree_lightgbm_tt)
-# 
-# # hyperparameter tuning values ----
-# 
-# bt_params_tt <- extract_parameter_set_dials(bt_wkflow_lightgbm_tt) |> 
-#   update(
-#     mtry = mtry(c(5,100)), 
-#     learn_rate = learn_rate(c(-5, -0.2)),
-#     trees = trees(c(500, 1500)),
-#     tree_depth = tree_depth(c(4,9)),
-#     amenities_tokens = max_tokens(c(50, 300)),
-#     description_tokens = max_tokens(c(50, 200)),
-#     host_about_tokens = max_tokens(c(25, 150))
-#   )
-# 
-# bt_grid <- grid_space_filling(bt_params_tt, size = 40)
-# 
-# # fit workflows/models ----
-# tic.clearlog() # clear log
-# tic("BT-lightgbm-tt") # start clock
-# 
-# tune_bt_lightgbm_tt <- tune_race_anova(
-#   bt_wkflow_lightgbm_tt, 
-#   resamples = airbnb_folds,
-#   grid = bt_grid,
-#   metrics = metric_set(mae),
-#   control = control_race(save_workflow = T)
-# )
-# 
-# toc(log = TRUE) # stop clock
-# 
-# # Extract runtime info
-# time_log <- tic.log(format = FALSE)
-# 
-# tictoc_bt_lightgbm_tt <- tibble(
-#   model = time_log[[1]]$msg,
-#   start_time = time_log[[1]]$tic,
-#   end_time = time_log[[1]]$toc,
-#   runtime = end_time - start_time
-# )
-# 
-# # write out results (fitted/trained workflows) ----
-# save(tune_bt_lightgbm_tt, tictoc_bt_lightgbm_tt, 
-#      file = "attempt_2/results/tune_bt_lightgbm_tt.rda")
+# define workflows ----
+
+bt_wkflow_lightgbm_tt <- workflow() |>
+  add_model(bt_spec) |>
+  add_recipe(recipe_tree_lightgbm_tt)
+
+# hyperparameter tuning values ----
+
+bt_params_tt <- extract_parameter_set_dials(bt_wkflow_lightgbm_tt) |>
+  update(
+    mtry = mtry(c(5,100)),
+    learn_rate = learn_rate(c(-3, -0.5)),
+    trees = trees(c(750, 3250)),
+    tree_depth = tree_depth(c(5,10)),
+    amenities_tokens = max_tokens(c(25, 250)),
+    description_tokens = max_tokens(c(25, 150)),
+    host_about_tokens = max_tokens(c(25, 200))
+  )
+
+bt_grid <- grid_space_filling(bt_params_tt, size = 50)
+
+# fit workflows/models ----
+tic.clearlog() # clear log
+tic("BT-lightgbm-tt") # start clock
+
+tune_bt_lightgbm_tt <- tune_race_anova(
+  bt_wkflow_lightgbm_tt,
+  resamples = airbnb_folds,
+  grid = bt_grid,
+  metrics = metric_set(mae),
+  control = control_race(save_workflow = T)
+)
+
+toc(log = TRUE) # stop clock
+
+# Extract runtime info
+time_log <- tic.log(format = FALSE)
+
+tictoc_bt_lightgbm_tt <- tibble(
+  model = time_log[[1]]$msg,
+  start_time = time_log[[1]]$tic,
+  end_time = time_log[[1]]$toc,
+  runtime = end_time - start_time
+)
+
+# write out results (fitted/trained workflows) ----
+save(tune_bt_lightgbm_tt, tictoc_bt_lightgbm_tt,
+     file = "attempt_2/results/tune_bt_lightgbm_tt.rda")
 
 
 #### LIGHT GBM 3 (Better imputation) ######################################
@@ -658,65 +658,65 @@ plan(multisession, workers = 10)
 #      file = "attempt_2/results/tune_bt_lightgbm_oa.rda")
 
 #### LIGHT GBM 11 (No Imputation 2) ######################################
-
-bt_spec_na2 <-
-  boost_tree(
-    min_n = tune(),
-    mtry = tune(),
-    learn_rate = tune(),
-    trees = tune(),
-    tree_depth = tune(),
-    stop_iter = 50
-  ) |>
-  set_engine("lightgbm", num_leaves = 58) |>
-  set_mode("regression")
-
-# define workflows ----
-
-bt_wkflow_lightgbm_na2 <- workflow() |>
-  add_model(bt_spec_na2) |>
-  add_recipe(recipe_tree_lightgbm_na)
-
-# hyperparameter tuning values ----
-
-bt_params_na2 <- extract_parameter_set_dials(bt_wkflow_lightgbm_na2) |>
-  update(
-    mtry = mtry(c(50,200)),
-    learn_rate = learn_rate(c(-3, -0.5)),
-    trees = trees(c(750, 3250)),
-    tree_depth = tree_depth(c(6,10))
-    )
-
-bt_grid_na2 <- grid_space_filling(bt_params_na2, size = 40)
-
-# fit workflows/models ----
-tic.clearlog() # clear log
-tic("BT-lightgbm-na2") # start clock
-
-tune_bt_lightgbm_na2 <- tune_race_anova(
-  bt_wkflow_lightgbm_na2,
-  resamples = airbnb_folds,
-  grid = bt_grid_na2,
-  metrics = metric_set(mae),
-  control = control_race(save_workflow = T)
-)
-
-toc(log = TRUE) # stop clock
-
-# Extract runtime info
-time_log <- tic.log(format = FALSE)
-
-tictoc_bt_lightgbm_na2 <- tibble(
-  model = time_log[[1]]$msg,
-  start_time = time_log[[1]]$tic,
-  end_time = time_log[[1]]$toc,
-  runtime = end_time - start_time
-)
-
-# # write out results (fitted/trained workflows) ----
-save(tune_bt_lightgbm_na2, tictoc_bt_lightgbm_na2,
-     file = "attempt_2/results/tune_bt_lightgbm_na2.rda")
-
+# 
+# bt_spec_na2 <-
+#   boost_tree(
+#     min_n = tune(),
+#     mtry = tune(),
+#     learn_rate = tune(),
+#     trees = tune(),
+#     tree_depth = tune(),
+#     stop_iter = 50
+#   ) |>
+#   set_engine("lightgbm", num_leaves = 58) |>
+#   set_mode("regression")
+# 
+# # define workflows ----
+# 
+# bt_wkflow_lightgbm_na2 <- workflow() |>
+#   add_model(bt_spec_na2) |>
+#   add_recipe(recipe_tree_lightgbm_na)
+# 
+# # hyperparameter tuning values ----
+# 
+# bt_params_na2 <- extract_parameter_set_dials(bt_wkflow_lightgbm_na2) |>
+#   update(
+#     mtry = mtry(c(50,200)),
+#     learn_rate = learn_rate(c(-3, -0.5)),
+#     trees = trees(c(750, 3250)),
+#     tree_depth = tree_depth(c(6,10))
+#     )
+# 
+# bt_grid_na2 <- grid_space_filling(bt_params_na2, size = 40)
+# 
+# # fit workflows/models ----
+# tic.clearlog() # clear log
+# tic("BT-lightgbm-na2") # start clock
+# 
+# tune_bt_lightgbm_na2 <- tune_race_anova(
+#   bt_wkflow_lightgbm_na2,
+#   resamples = airbnb_folds,
+#   grid = bt_grid_na2,
+#   metrics = metric_set(mae),
+#   control = control_race(save_workflow = T)
+# )
+# 
+# toc(log = TRUE) # stop clock
+# 
+# # Extract runtime info
+# time_log <- tic.log(format = FALSE)
+# 
+# tictoc_bt_lightgbm_na2 <- tibble(
+#   model = time_log[[1]]$msg,
+#   start_time = time_log[[1]]$tic,
+#   end_time = time_log[[1]]$toc,
+#   runtime = end_time - start_time
+# )
+# 
+# # # write out results (fitted/trained workflows) ----
+# save(tune_bt_lightgbm_na2, tictoc_bt_lightgbm_na2,
+#      file = "attempt_2/results/tune_bt_lightgbm_na2.rda")
+# 
 
 #### LIGHT GBM 12 (Geo 2) ######################################
 
@@ -839,182 +839,182 @@ save(tune_bt_lightgbm_na2, tictoc_bt_lightgbm_na2,
 #      file = "attempt_2/results/tune_bt_lightgbm_oa2.rda")
 
 #### LIGHT GBM 14 (corr) ######################################
-
-bt_spec_cor <-
-  boost_tree(
-    min_n = tune(),
-    mtry = tune(),
-    learn_rate = tune(),
-    trees = tune(),
-    tree_depth = tune(),
-    stop_iter = 50
-  ) |>
-  set_engine("lightgbm", num_leaves = tune(), objective = "mae") |>
-  set_mode("regression")
-
-# define workflows ----
-
-bt_wkflow_lightgbm_cor <- workflow() |>
-  add_model(bt_spec_cor) |>
-  add_recipe(recipe_tree_lightgbm_cor)
-
-# hyperparameter tuning values ----
-
-bt_params_cor <- extract_parameter_set_dials(bt_wkflow_lightgbm_cor) |>
-  update(
-    mtry = mtry(c(50,200)),
-    learn_rate = learn_rate(c(-3, -0.5)),
-    trees = trees(c(750, 3250)),
-    tree_depth = tree_depth(c(6,12))
-  )
-
-bt_grid_cor <- grid_space_filling(bt_params_cor, size = 50)
-
-# fit workflows/models ----
-tic.clearlog() # clear log
-tic("BT-lightgbm-cor") # start clock
-
-tune_bt_lightgbm_cor <- tune_race_anova(
-  bt_wkflow_lightgbm_cor,
-  resamples = airbnb_folds,
-  grid = bt_grid_cor,
-  metrics = metric_set(mae),
-  control = control_race(save_workflow = T)
-)
-
-toc(log = TRUE) # stop clock
-
-# Extract runtime info
-time_log <- tic.log(format = FALSE)
-
-tictoc_bt_lightgbm_cor <- tibble(
-  model = time_log[[1]]$msg,
-  start_time = time_log[[1]]$tic,
-  end_time = time_log[[1]]$toc,
-  runtime = end_time - start_time
-)
-
-# # write out results (fitted/trained workflows) ----
-save(tune_bt_lightgbm_cor, tictoc_bt_lightgbm_cor,
-     file = "attempt_2/results/tune_bt_lightgbm_cor.rda")
+# 
+# bt_spec_cor <-
+#   boost_tree(
+#     min_n = tune(),
+#     mtry = tune(),
+#     learn_rate = tune(),
+#     trees = tune(),
+#     tree_depth = tune(),
+#     stop_iter = 50
+#   ) |>
+#   set_engine("lightgbm", num_leaves = tune(), objective = "mae") |>
+#   set_mode("regression")
+# 
+# # define workflows ----
+# 
+# bt_wkflow_lightgbm_cor <- workflow() |>
+#   add_model(bt_spec_cor) |>
+#   add_recipe(recipe_tree_lightgbm_cor)
+# 
+# # hyperparameter tuning values ----
+# 
+# bt_params_cor <- extract_parameter_set_dials(bt_wkflow_lightgbm_cor) |>
+#   update(
+#     mtry = mtry(c(50,200)),
+#     learn_rate = learn_rate(c(-3, -0.5)),
+#     trees = trees(c(750, 3250)),
+#     tree_depth = tree_depth(c(6,12))
+#   )
+# 
+# bt_grid_cor <- grid_space_filling(bt_params_cor, size = 50)
+# 
+# # fit workflows/models ----
+# tic.clearlog() # clear log
+# tic("BT-lightgbm-cor") # start clock
+# 
+# tune_bt_lightgbm_cor <- tune_race_anova(
+#   bt_wkflow_lightgbm_cor,
+#   resamples = airbnb_folds,
+#   grid = bt_grid_cor,
+#   metrics = metric_set(mae),
+#   control = control_race(save_workflow = T)
+# )
+# 
+# toc(log = TRUE) # stop clock
+# 
+# # Extract runtime info
+# time_log <- tic.log(format = FALSE)
+# 
+# tictoc_bt_lightgbm_cor <- tibble(
+#   model = time_log[[1]]$msg,
+#   start_time = time_log[[1]]$tic,
+#   end_time = time_log[[1]]$toc,
+#   runtime = end_time - start_time
+# )
+# 
+# # # write out results (fitted/trained workflows) ----
+# save(tune_bt_lightgbm_cor, tictoc_bt_lightgbm_cor,
+#      file = "attempt_2/results/tune_bt_lightgbm_cor.rda")
 
 #### LIGHT GBM 15 (lencode) ######################################
-
-bt_spec_len <-
-  boost_tree(
-    min_n = tune(),
-    mtry = tune(),
-    learn_rate = tune(),
-    trees = tune(),
-    tree_depth = tune(),
-    stop_iter = 50
-  ) |>
-  set_engine("lightgbm", num_leaves = tune(), objective = "mae") |>
-  set_mode("regression")
-
-# define workflows ----
-
-bt_wkflow_lightgbm_len <- workflow() |>
-  add_model(bt_spec_len) |>
-  add_recipe(recipe_tree_lightgbm_len)
-
-# hyperparameter tuning values ----
-
-bt_params_len <- extract_parameter_set_dials(bt_wkflow_lightgbm_len) |>
-  update(
-    mtry = mtry(c(50,200)),
-    learn_rate = learn_rate(c(-3, -0.5)),
-    trees = trees(c(750, 3250)),
-    tree_depth = tree_depth(c(6,12))
-  )
-
-bt_grid_len <- grid_space_filling(bt_params_len, size = 50)
-
-# fit workflows/models ----
-tic.clearlog() # clear log
-tic("BT-lightgbm-len") # start clock
-
-tune_bt_lightgbm_len <- tune_race_anova(
-  bt_wkflow_lightgbm_len,
-  resamples = airbnb_folds,
-  grid = bt_grid_len,
-  metrics = metric_set(mae),
-  control = control_race(save_workflow = T)
-)
-
-toc(log = TRUE) # stop clock
-
-# Extract runtime info
-time_log <- tic.log(format = FALSE)
-
-tictoc_bt_lightgbm_len <- tibble(
-  model = time_log[[1]]$msg,
-  start_time = time_log[[1]]$tic,
-  end_time = time_log[[1]]$toc,
-  runtime = end_time - start_time
-)
-
-# # write out results (fitted/trained workflows) ----
-save(tune_bt_lightgbm_len, tictoc_bt_lightgbm_len,
-     file = "attempt_2/results/tune_bt_lightgbm_len.rda")
+# 
+# bt_spec_len <-
+#   boost_tree(
+#     min_n = tune(),
+#     mtry = tune(),
+#     learn_rate = tune(),
+#     trees = tune(),
+#     tree_depth = tune(),
+#     stop_iter = 50
+#   ) |>
+#   set_engine("lightgbm", num_leaves = tune(), objective = "mae") |>
+#   set_mode("regression")
+# 
+# # define workflows ----
+# 
+# bt_wkflow_lightgbm_len <- workflow() |>
+#   add_model(bt_spec_len) |>
+#   add_recipe(recipe_tree_lightgbm_len)
+# 
+# # hyperparameter tuning values ----
+# 
+# bt_params_len <- extract_parameter_set_dials(bt_wkflow_lightgbm_len) |>
+#   update(
+#     mtry = mtry(c(50,200)),
+#     learn_rate = learn_rate(c(-3, -0.5)),
+#     trees = trees(c(750, 3250)),
+#     tree_depth = tree_depth(c(6,12))
+#   )
+# 
+# bt_grid_len <- grid_space_filling(bt_params_len, size = 50)
+# 
+# # fit workflows/models ----
+# tic.clearlog() # clear log
+# tic("BT-lightgbm-len") # start clock
+# 
+# tune_bt_lightgbm_len <- tune_race_anova(
+#   bt_wkflow_lightgbm_len,
+#   resamples = airbnb_folds,
+#   grid = bt_grid_len,
+#   metrics = metric_set(mae),
+#   control = control_race(save_workflow = T)
+# )
+# 
+# toc(log = TRUE) # stop clock
+# 
+# # Extract runtime info
+# time_log <- tic.log(format = FALSE)
+# 
+# tictoc_bt_lightgbm_len <- tibble(
+#   model = time_log[[1]]$msg,
+#   start_time = time_log[[1]]$tic,
+#   end_time = time_log[[1]]$toc,
+#   runtime = end_time - start_time
+# )
+# 
+# # # write out results (fitted/trained workflows) ----
+# save(tune_bt_lightgbm_len, tictoc_bt_lightgbm_len,
+#      file = "attempt_2/results/tune_bt_lightgbm_len.rda")
 
 #### LIGHT GBM 15 (lencode final) ######################################
-
-bt_spec_len2 <-
-  boost_tree(
-    min_n = tune(),
-    mtry = tune(),
-    learn_rate = tune(),
-    trees = tune(),
-    tree_depth = tune(),
-    stop_iter = 50
-  ) |>
-  set_engine("lightgbm", num_leaves = tune()) |>
-  set_mode("regression")
-
-# define workflows ----
-
-bt_wkflow_lightgbm_len2 <- workflow() |>
-  add_model(bt_spec_len2) |>
-  add_recipe(recipe_tree_lightgbm_len2)
-
-# hyperparameter tuning values ----
-
-bt_params_len2 <- extract_parameter_set_dials(bt_wkflow_lightgbm_len2) |>
-  update(
-    mtry = mtry(c(50,200)),
-    learn_rate = learn_rate(c(-3, -0.5)),
-    trees = trees(c(750, 3250)),
-    tree_depth = tree_depth(c(6,12))
-  )
-
-bt_grid_len2 <- grid_space_filling(bt_params_len2, size = 40)
-
-# fit workflows/models ----
-tic.clearlog() # clear log
-tic("BT-lightgbm-len2") # start clock
-
-tune_bt_lightgbm_len2 <- tune_grid(
-  bt_wkflow_lightgbm_len2,
-  resamples = airbnb_folds,
-  grid = bt_grid_len2,
-  metrics = metric_set(mae),
-  control = control_grid(save_workflow = T)
-)
-
-toc(log = TRUE) # stop clock
-
-# Extract runtime info
-time_log <- tic.log(format = FALSE)
-
-tictoc_bt_lightgbm_len2 <- tibble(
-  model = time_log[[1]]$msg,
-  start_time = time_log[[1]]$tic,
-  end_time = time_log[[1]]$toc,
-  runtime = end_time - start_time
-)
-
-# # write out results (fitted/trained workflows) ----
-save(tune_bt_lightgbm_len2, tictoc_bt_lightgbm_len2,
-     file = "attempt_2/results/tune_bt_lightgbm_len2.rda")
-
+# 
+# bt_spec_len2 <-
+#   boost_tree(
+#     min_n = tune(),
+#     mtry = tune(),
+#     learn_rate = tune(),
+#     trees = tune(),
+#     tree_depth = tune(),
+#     stop_iter = 50
+#   ) |>
+#   set_engine("lightgbm", num_leaves = tune()) |>
+#   set_mode("regression")
+# 
+# # define workflows ----
+# 
+# bt_wkflow_lightgbm_len2 <- workflow() |>
+#   add_model(bt_spec_len2) |>
+#   add_recipe(recipe_tree_lightgbm_len2)
+# 
+# # hyperparameter tuning values ----
+# 
+# bt_params_len2 <- extract_parameter_set_dials(bt_wkflow_lightgbm_len2) |>
+#   update(
+#     mtry = mtry(c(50,200)),
+#     learn_rate = learn_rate(c(-3, -0.5)),
+#     trees = trees(c(750, 3250)),
+#     tree_depth = tree_depth(c(6,12))
+#   )
+# 
+# bt_grid_len2 <- grid_space_filling(bt_params_len2, size = 40)
+# 
+# # fit workflows/models ----
+# tic.clearlog() # clear log
+# tic("BT-lightgbm-len2") # start clock
+# 
+# tune_bt_lightgbm_len2 <- tune_grid(
+#   bt_wkflow_lightgbm_len2,
+#   resamples = airbnb_folds,
+#   grid = bt_grid_len2,
+#   metrics = metric_set(mae),
+#   control = control_grid(save_workflow = T)
+# )
+# 
+# toc(log = TRUE) # stop clock
+# 
+# # Extract runtime info
+# time_log <- tic.log(format = FALSE)
+# 
+# tictoc_bt_lightgbm_len2 <- tibble(
+#   model = time_log[[1]]$msg,
+#   start_time = time_log[[1]]$tic,
+#   end_time = time_log[[1]]$toc,
+#   runtime = end_time - start_time
+# )
+# 
+# # # write out results (fitted/trained workflows) ----
+# save(tune_bt_lightgbm_len2, tictoc_bt_lightgbm_len2,
+#      file = "attempt_2/results/tune_bt_lightgbm_len2.rda")
+# 

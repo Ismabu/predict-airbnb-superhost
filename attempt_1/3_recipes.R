@@ -85,15 +85,21 @@ save(recipe_linear, file = here("attempt_1/recipes/recipe_linear.rda"))
 
 recipe_linear_yj <- recipe(host_is_superhost ~., data = airbnb_train) |> 
   step_rm(any_of(!!(var_rm_lasso))) |> 
-  step_date(last_review, features = "year",
-            keep_original_cols = F) |> 
-  step_mutate(across(contains("year"), as.character)) |>
-  step_novel(all_nominal_predictors()) |> 
-  step_unknown(last_review_year, new_level = "None") |> 
-  step_string2factor(all_nominal_predictors()) |> #added for 1.1
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = FALSE) |> 
+  step_mutate(across(contains("year"), as.character)) |> 
+  step_novel(all_nominal_predictors()) |>
+  step_unknown(first_review_year, last_review_year, host_since_year, 
+               new_level = "None") |> 
+  step_string2factor(all_nominal_predictors()) |>
+  step_impute_knn(starts_with("review"), beds, host_neighbourhood,
+                  host_response_time, host_acceptance_rate) |> 
   step_impute_median(all_numeric_predictors()) |> 
   step_impute_mode(all_nominal_predictors()) |> 
-  step_YeoJohnson(bedrooms, accommodates) |> 
+  step_YeoJohnson(bedrooms, accomodates, host_total_listings_count,
+                  contains("calculated_host_listings"),
+                  contains("nights"), host_listings_count, beds, 
+                  number_of_reviews, reviews_per_month) |> 
   step_dummy(all_nominal_predictors()) |> 
   step_nzv(all_predictors()) |> 
   step_corr(all_predictors()) |> 
@@ -120,10 +126,13 @@ recipe_tree <- recipe(host_is_superhost ~., data = airbnb_train) |>
   step_rm(any_of(!!(var_rm_lasso))) |> 
   step_date(host_since, first_review, last_review, features = "year",
             keep_original_cols = FALSE) |> 
-  step_mutate(across(contains("year"), as.character)) |>
-  step_novel(all_nominal_predictors()) |> 
-  step_unknown(last_review_year, new_level = "None") |> 
+  step_mutate(across(contains("year"), as.character)) |> 
+  step_novel(all_nominal_predictors()) |>
+  step_unknown(first_review_year, last_review_year, host_since_year, 
+               new_level = "None") |> 
   step_string2factor(all_nominal_predictors()) |>
+  step_impute_knn(starts_with("review"), beds, host_neighbourhood,
+                  host_response_time, host_acceptance_rate) |> 
   step_impute_median(all_numeric_predictors()) |> 
   step_impute_mode(all_nominal_predictors()) |> 
   step_dummy(all_nominal_predictors(), one_hot = T) |> 
@@ -139,14 +148,17 @@ save(recipe_tree, file = here("attempt_1/recipes/recipe_tree.rda"))
 
 recipe_mars <- recipe(host_is_superhost ~., data = airbnb_train) |> 
   step_rm(any_of(!!(var_rm_lasso))) |> 
-  step_date(last_review, features = "year",
-            keep_original_cols = F) |> 
-  step_mutate(across(contains("year"), as.character)) |>
-  step_novel(all_nominal_predictors()) |> 
-  step_unknown(last_review_year, new_level = "None") |> 
-  step_string2factor(all_nominal_predictors()) |> #added for 1.1
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = FALSE) |> 
+  step_mutate(across(contains("year"), as.character)) |> 
+  step_novel(all_nominal_predictors()) |>
+  step_unknown(first_review_year, last_review_year, host_since_year, 
+               new_level = "None") |> 
+  step_string2factor(all_nominal_predictors()) |>
+  step_impute_knn(starts_with("review"), beds, host_neighbourhood,
+                  host_response_time, host_acceptance_rate) |> 
   step_impute_median(all_numeric_predictors()) |> 
-  step_impute_mode(all_nominal_predictors()) |> 
+  step_impute_mode(all_nominal_predictors()) |>  
   step_dummy(all_nominal_predictors()) |> 
   step_nzv(all_predictors()) |> 
   step_corr(all_predictors()) 
@@ -155,15 +167,21 @@ save(recipe_mars, file = here("attempt_1/recipes/recipe_mars.rda"))
 
 recipe_mars_yj <- recipe(host_is_superhost ~., data = airbnb_train) |> 
   step_rm(any_of(!!(var_rm_lasso))) |> 
-  step_date(last_review, features = "year",
-            keep_original_cols = F) |> 
-  step_mutate(across(contains("year"), as.character)) |>
-  step_novel(all_nominal_predictors()) |> 
-  step_unknown(last_review_year, new_level = "None") |> 
-  step_string2factor(all_nominal_predictors()) |> #added for 1.1
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = FALSE) |> 
+  step_mutate(across(contains("year"), as.character)) |> 
+  step_novel(all_nominal_predictors()) |>
+  step_unknown(first_review_year, last_review_year, host_since_year, 
+               new_level = "None") |> 
+  step_string2factor(all_nominal_predictors()) |>
+  step_impute_knn(starts_with("review"), beds, host_neighbourhood,
+                  host_response_time, host_acceptance_rate) |> 
   step_impute_median(all_numeric_predictors()) |> 
   step_impute_mode(all_nominal_predictors()) |> 
-  step_YeoJohnson(bedrooms, accommodates) |> 
+  step_YeoJohnson(bedrooms, accomodates, host_total_listings_count,
+                  contains("calculated_host_listings"),
+                  contains("nights"), host_listings_count, beds, 
+                  number_of_reviews, reviews_per_month) |> 
   step_dummy(all_nominal_predictors()) |> 
   step_nzv(all_predictors()) |> 
   step_corr(all_predictors()) 
@@ -174,14 +192,17 @@ save(recipe_mars_yj, file = here("attempt_1/recipes/recipe_mars_yj.rda"))
 
 recipe_nn <- recipe(host_is_superhost ~., data = airbnb_train) |> 
   step_rm(any_of(!!(var_rm_lasso))) |> 
-  step_date(last_review, features = "year",
-            keep_original_cols = F) |> 
-  step_mutate(across(contains("year"), as.character)) |>
-  step_novel(all_nominal_predictors()) |> 
-  step_unknown(last_review_year, new_level = "None") |> 
-  step_string2factor(all_nominal_predictors()) |> #added for 1.1
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = FALSE) |> 
+  step_mutate(across(contains("year"), as.character)) |> 
+  step_novel(all_nominal_predictors()) |>
+  step_unknown(first_review_year, last_review_year, host_since_year, 
+               new_level = "None") |> 
+  step_string2factor(all_nominal_predictors()) |>
+  step_impute_knn(starts_with("review"), beds, host_neighbourhood,
+                  host_response_time, host_acceptance_rate) |> 
   step_impute_median(all_numeric_predictors()) |> 
-  step_impute_mode(all_nominal_predictors()) |> 
+  step_impute_mode(all_nominal_predictors()) |>  
   step_dummy(all_nominal_predictors(), one_hot = T) |> 
   step_nzv(all_predictors()) |> 
   step_corr(all_predictors()) |> 
@@ -191,15 +212,21 @@ save(recipe_nn, file = here("attempt_1/recipes/recipe_nn.rda"))
 
 recipe_nn_yj <- recipe(host_is_superhost ~., data = airbnb_train) |> 
   step_rm(any_of(!!(var_rm_lasso))) |> 
-  step_date(last_review, features = "year",
-            keep_original_cols = F) |> 
-  step_mutate(across(contains("year"), as.character)) |>
-  step_novel(all_nominal_predictors()) |> 
-  step_unknown(last_review_year, new_level = "None") |> 
-  step_string2factor(all_nominal_predictors()) |> #added for 1.1
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = FALSE) |> 
+  step_mutate(across(contains("year"), as.character)) |> 
+  step_novel(all_nominal_predictors()) |>
+  step_unknown(first_review_year, last_review_year, host_since_year, 
+               new_level = "None") |> 
+  step_string2factor(all_nominal_predictors()) |>
+  step_impute_knn(starts_with("review"), beds, host_neighbourhood,
+                  host_response_time, host_acceptance_rate) |> 
   step_impute_median(all_numeric_predictors()) |> 
-  step_impute_mode(all_nominal_predictors()) |> 
-  step_YeoJohnson(bedrooms, accommodates) |> 
+  step_impute_mode(all_nominal_predictors()) |>  
+  step_YeoJohnson(bedrooms, accomodates, host_total_listings_count,
+                  contains("calculated_host_listings"),
+                  contains("nights"), host_listings_count, beds, 
+                  number_of_reviews, reviews_per_month) |>  
   step_dummy(all_nominal_predictors(), one_hot = T) |> 
   step_nzv(all_predictors()) |> 
   step_corr(all_predictors()) |> 

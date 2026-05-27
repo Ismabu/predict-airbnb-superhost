@@ -3,39 +3,41 @@
 
 # Load package(s) & set seed ----
 library(tidymodels)
+library(textrecipes)
+library(bonsai)
 library(tidyverse)
-library(here)
 
 # Handle conflicts
 tidymodels_prefer()
 
-load(here("data/airbnb_split_folds.rda"))
-load(here("attempt_1/results/tune_bt.rda"))
-load(here("attempt_1/results/tune_rf.rda"))
-load(here("attempt_1/results/tune_nn.rda"))
+load("attempt_2/data_vars/airbnb_split_folds.rda")
+# load("attempt_2/results/tune_bt_lightgbm.rda")
+# load("attempt_2/results/tune_bt_lightgbm_nn.rda")
+load("attempt_2/results/tune_bt_lightgbm_na.rda")
 
 
-final_flow_bt <- extract_workflow(tune_bt) |>
-  finalize_workflow(select_best(tune_bt, metric = "rmse"))
 
-final_fit_bt <- fit(final_flow_bt, airbnb_train)
+# ### 2.0
+# final_flow_bt_lgbm <- extract_workflow(tune_bt_lightgbm) |>
+#   finalize_workflow(select_best(tune_bt_lightgbm, metric = "mae"))
+# 
+# final_fit_bt_lgbm <- fit(final_flow_bt_lgbm, airbnb_train)
+# 
+# save(final_fit_bt_lgbm, file = "attempt_2/results/final_fit_bt_lgbm.rda")
 
-save(final_fit_bt, file = "attempt_1/results/final_fit_bt.rda")
+### 2.0.3
+# final_flow_bt_lgbm_nn <- extract_workflow(tune_bt_lightgbm_nn) |>
+#   finalize_workflow(select_best(tune_bt_lightgbm, metric = "mae"))
+# 
+# final_fit_bt_lgbm_nn <- fit(final_flow_bt_lgbm_nn, airbnb_train)
+# 
+# save(final_fit_bt_lgbm_nn, file = "attempt_2/results/final_fit_bt_lgbm_nn.rda")
 
-##-----
+### 2.1.0
+final_flow_bt_lgbm_na <- extract_workflow(tune_bt_lightgbm_na) |>
+  finalize_workflow(select_best(tune_bt_lightgbm_na, metric = "mae"))
 
-final_flow_rf <- extract_workflow(tune_rf) |>
-  finalize_workflow(select_best(tune_rf, metric = "rmse"))
+final_fit_bt_lgbm_na <- fit(final_flow_bt_lgbm_na, airbnb_train)
 
-final_fit_rf <- fit(final_flow_rf, airbnb_train)
+save(final_fit_bt_lgbm_na, file = "attempt_2/results/final_fit_bt_lgbm_na.rda")
 
-save(final_fit_rf, file = "attempt_1/results/final_fit_rf.rda")
-
-##-----
-
-final_flow_nn <- extract_workflow(tune_nn) |>
-  finalize_workflow(select_best(tune_nn, metric = "rmse"))
-
-final_fit_nn <- fit(final_flow_nn, airbnb_train)
-
-save(final_fit_nn, file = "attempt_1/results/final_fit_nn.rda")

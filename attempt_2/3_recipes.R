@@ -4,185 +4,431 @@
 # Load package(s) ----
 library(tidyverse)
 library(tidymodels)
-library(here)
-
+library(textrecipes)
+library(MachineShop)
+library(embed)
+set.seed(123)
 # handle common conflicts
 tidymodels_prefer()
 
 # load training data & variable selection results ----
-load(here("data/airbnb_split_folds.rda"))
-load(here("var_select/imp_var_lasso.rda"))
+load("attempt_2/data_vars/airbnb_split_folds.rda")
 
-numeric_vars <- airbnb_train  |> 
-  select(where(is.numeric)) |> 
-  colnames()
-
-factor_vars <- airbnb_train |> 
-  select(where(is.factor), where(is.character),
-         last_review, first_review, host_since) |> 
-  colnames()
-
-###############################################################################
-# Recipe with variables selected by lasso
-###############################################################################
-
-## prep ----
-imp_numeric_lasso <- imp_var_lasso[imp_var_lasso %in% numeric_vars]
-
-n_level_lasso <- map_vec(
-  factor_vars,
-  \(x) str_starts(imp_var_lasso, pattern = x) |> 
-    sum()
-)
-
-names(n_level_lasso) <- factor_vars
-
-imp_factor_lasso <- enframe(n_level_lasso) |> 
-  filter(value != 0) |> 
-  pull(name)
-
-var_keep_lasso <- c(imp_numeric_lasso, imp_factor_lasso)
-var_rm_lasso <- setdiff(colnames(airbnb_train), 
-                        c(var_keep_lasso, "price"))
-
-## EDA ----
-
-# ggplot(airbnb_train, aes(accommodates)) +
-#   geom_histogram()
-# 
-# ggplot(airbnb_train, aes(bedrooms)) +
-#   geom_histogram()
-# 
-# ggplot(airbnb_train, aes(calculated_host_listings_count_shared_rooms)) +
-#       geom_histogram()
-
-## Recipes -----
-# linear recipe --
-
-recipe_linear <- recipe(price ~., data = airbnb_train) |> 
-  step_rm(any_of(!!(var_rm_lasso))) |> 
-  step_novel(all_nominal_predictors()) |> 
-  step_string2factor(all_nominal_predictors()) |> 
-  step_impute_knn(review_scores_location) |> 
-  step_impute_median(all_numeric_predictors()) |> 
-  step_impute_mode(all_nominal_predictors()) |> 
-  step_dummy(all_nominal_predictors()) |> 
-  step_nzv(all_predictors()) |> 
-  step_corr(all_predictors()) |> 
-  step_normalize(all_predictors())
-
-# recipe_linear |>
-#   prep() |>
-#   bake(new_data = NULL)
-
-save(recipe_linear, file = here("attempt_1/recipes/recipe_linear.rda"))
-
-recipe_linear_yj <- recipe(price ~., data = airbnb_train) |> 
-  step_rm(any_of(!!(var_rm_lasso))) |> 
-  step_novel(all_nominal_predictors()) |> 
-  step_string2factor(all_nominal_predictors()) |> 
-  step_impute_knn(review_scores_location) |> 
-  step_impute_median(all_numeric_predictors()) |> 
-  step_impute_mode(all_nominal_predictors()) |> 
-  step_YeoJohnson(bedrooms, accomodates, host_total_listings_count,
-                  calculated_host_listings_count_entire_homes) |> 
-  step_dummy(all_nominal_predictors()) |> 
-  step_nzv(all_predictors()) |> 
-  step_corr(all_predictors()) |> 
-  step_normalize(all_predictors())
-
-# check <- recipe_linear_yj |>
-#   prep() |>
-#   bake(new_data = NULL)
-# 
-# ggplot(check, aes(accommodates)) + 
-#   geom_histogram()
-# 
-# ggplot(check, aes(bedrooms)) + 
-#   geom_histogram()
-
-# ggplot(check, aes(calculated_host_listings_count_shared_rooms)) +
-#   geom_histogram()
-
-save(recipe_linear_yj, file = here("attempt_1/recipes/recipe_linear_yj.rda"))
-
-# Tree recipe --
-
-recipe_tree <- recipe(price ~., data = airbnb_train) |> 
-  step_rm(any_of(!!(var_rm_lasso))) |> 
-  step_novel(all_nominal_predictors()) |> 
-  step_string2factor(all_nominal_predictors()) |> 
-  step_impute_knn(review_scores_location) |> 
-  step_impute_median(all_numeric_predictors()) |> 
-  step_impute_mode(all_nominal_predictors()) |> 
-  step_dummy(all_nominal_predictors(), one_hot = T) |> 
+# # Lightgbm recipe 
+recipe_tree_lightgbm <- recipe(price ~., data = airbnb_train) |>
+  step_rm(id) |>
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = F) |>
+  step_mutate(across(contains("year"), as.character)) |>
+  step_novel(all_nominal_predictors(),
+             -c(amenities, host_about, description)) |>
+  step_unknown(first_review_year, last_review_year, host_since_year,
+               host_location, new_level = "None") |>
+  step_string2factor(all_nominal_predictors(),
+                     -c(amenities, host_about, description)) |>
+  step_impute_median(all_numeric_predictors(),
+                     -c(starts_with("review"), host_response_rate,
+                        host_acceptance_rate)) |>
+  step_impute_mode(all_nominal_predictors(),
+                   -c(host_neighbourhood, amenities, host_about,
+                      description)) |>
+  step_impute_knn(starts_with("review"), host_response_rate,
+                  host_acceptance_rate, host_neighbourhood,
+                  impute_with =
+                    imp_vars(all_predictors(),
+                             -c(amenities, host_about, description))) |>
+  step_tokenize(amenities, host_about, description) |>
+  step_stopwords(description, host_about) |>
+  step_tokenfilter(amenities, max_tokens = 200) |>
+  step_tokenfilter(description, max_tokens = 125) |>
+  step_tokenfilter(host_about, max_tokens = 75) |>
+  step_tfidf(amenities, host_about, description, sparse = "no") |>
   step_zv(all_predictors())
 
-# check <- recipe_tree |>
-#   prep() |>
-#   bake(new_data = NULL) #(184 columns)
+save(recipe_tree_lightgbm,
+     file = "attempt_2/recipes/recipe_tree_lightgbm.rda")
+# 
+# # Lightgbm recipe 2
+#
+recipe_tree_lightgbm_tt <- recipe(price ~., data = airbnb_train) |>
+  step_rm(id) |>
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = F) |>
+  step_mutate(across(contains("year"), as.character)) |>
+  step_novel(all_nominal_predictors(),
+             -c(amenities, host_about, description)) |>
+  step_unknown(first_review_year, last_review_year, host_since_year,
+               host_location, new_level = "None") |>
+  step_string2factor(all_nominal_predictors(),
+                     -c(amenities, host_about, description)) |>
+  step_impute_median(all_numeric_predictors(),
+                     -c(starts_with("review"), host_response_rate,
+                        host_acceptance_rate)) |>
+  step_impute_mode(all_nominal_predictors(),
+                   -c(host_neighbourhood, amenities, host_about,
+                      description)) |>
+  step_impute_knn(starts_with("review"), host_response_rate,
+                  host_acceptance_rate, host_neighbourhood,
+                  impute_with =
+                    imp_vars(all_predictors(),
+                             -c(amenities, host_about, description))) |>
+  step_tokenize(amenities, host_about, description) |>
+  step_stopwords(description, host_about) |>
+  step_tokenfilter(amenities,
+                   max_tokens = tune(id = "amenities_tokens")) |>
+  step_tokenfilter(description,
+                   max_tokens = tune(id = "description_tokens")) |>
+  step_tokenfilter(host_about,
+                   max_tokens = tune(id = "host_about_tokens")) |>
+  step_tfidf(amenities, host_about, description, sparse = "no") |>
+  step_zv(all_predictors())
 
-save(recipe_tree, file = here("attempt_1/recipes/recipe_tree.rda"))
+save(recipe_tree_lightgbm_tt,
+     file = "attempt_2/recipes/recipe_tree_lightgbm_tt.rda")
 
-# mars recipe --
+# # Lightgbm recipe 3 (increased comp time 5x for small improvement)
+#
+recipe_tree_lightgbm_nn <- recipe(price ~., data = airbnb_train) |>
+  step_rm(id) |>
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = F) |>
+  step_mutate(across(contains("year"), as.character)) |>
+  step_novel(all_nominal_predictors(),
+             -c(amenities, host_about, description)) |>
+  step_unknown(first_review_year, last_review_year, host_since_year,
+               host_location, new_level = "None") |>
+  step_tokenize(amenities, host_about, description) |>
+  step_stopwords(description, host_about) |>
+  step_tokenfilter(amenities, max_tokens = 200) |>
+  step_tokenfilter(description, max_tokens = 75) |>
+  step_tokenfilter(host_about, max_tokens = 50 ) |>
+  step_tfidf(amenities, host_about, description, sparse = "no") |>
+  step_string2factor(all_nominal_predictors()) |>
+  step_impute_median(all_numeric_predictors(),
+                     -c(starts_with("review"), host_response_rate,
+                        host_acceptance_rate)) |>
+  step_impute_mode(all_nominal_predictors(), -host_neighbourhood) |>
+  step_impute_knn(starts_with("review"), host_response_rate,
+                  host_acceptance_rate, host_neighbourhood) |>
+  step_zv(all_predictors())
 
-recipe_mars <- recipe(price ~., data = airbnb_train) |> 
-  step_rm(any_of(!!(var_rm_lasso))) |> 
-  step_novel(all_nominal_predictors()) |> 
-  step_string2factor(all_nominal_predictors()) |> 
-  step_impute_knn(review_scores_location) |> 
-  step_impute_median(all_numeric_predictors()) |> 
-  step_impute_mode(all_nominal_predictors()) |> 
-  step_dummy(all_nominal_predictors()) |> 
-  step_nzv(all_predictors()) |> 
+save(recipe_tree_lightgbm_nn,
+     file = "attempt_2/recipes/recipe_tree_lightgbm_nn.rda")
+
+# Lightgbm recipe 4
+
+recipe_tree_lightgbm_na <- recipe(price ~., data = airbnb_train) |>
+  step_rm(id) |>
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = F) |>
+  step_mutate(across(contains("year"), as.character)) |>
+  step_novel(all_nominal_predictors(),
+             -c(amenities, host_about, description)) |>
+  step_tokenize(amenities, host_about, description) |>
+  step_stopwords(description, host_about) |>
+  step_tokenfilter(amenities, max_tokens = 200) |>
+  step_tokenfilter(description, max_tokens = 75) |>
+  step_tokenfilter(host_about, max_tokens = 50 ) |>
+  step_tfidf(amenities, host_about, description, sparse = "yes") |>
+  step_string2factor(all_nominal_predictors()) |>
+  step_integer(all_nominal_predictors()) |>
+  step_zv(all_predictors())
+
+save(recipe_tree_lightgbm_na,
+     file = "attempt_2/recipes/recipe_tree_lightgbm_na.rda")
+
+# Lightgbm recipe 5
+
+recipe_tree_lightgbm_tf <- recipe(price ~., data = airbnb_train) |> 
+  step_rm(id) |> 
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = F) |> 
+  step_mutate(across(contains("year"), as.character)) |>
+  step_novel(all_nominal_predictors(),
+             -c(amenities, host_about, description)) |>
+  step_unknown(first_review_year, last_review_year, host_since_year, 
+               host_location, new_level = "None") |> 
+  step_string2factor(all_nominal_predictors(),
+                     -c(amenities, host_about, description)) |>
+  step_impute_median(all_numeric_predictors(), 
+                     -c(starts_with("review"), host_response_rate,
+                        host_acceptance_rate)) |> 
+  step_impute_mode(all_nominal_predictors(), 
+                   -c(host_neighbourhood, amenities, host_about, 
+                      description)) |> 
+  step_impute_knn(starts_with("review"), host_response_rate,
+                  host_acceptance_rate, host_neighbourhood,
+                  impute_with = 
+                    imp_vars(all_predictors(),
+                             -c(amenities, host_about, description))) |> 
+  step_tokenize(amenities, host_about, description) |> 
+  step_stopwords(description, host_about) |>
+  step_tokenfilter(amenities, max_tokens = 200) |>
+  step_tokenfilter(description, max_tokens = 75) |>
+  step_tokenfilter(host_about, max_tokens = 50 ) |>
+  step_tf(amenities, host_about, description, sparse = "no") |> 
+  step_zv(all_predictors())
+
+save(recipe_tree_lightgbm_tf, 
+     file = "attempt_2/recipes/recipe_tree_lightgbm_tf.rda")
+
+# Lightgbm recipe 6
+
+recipe_tree_lightgbm_geo <- recipe(price ~., data = airbnb_train) |> 
+  step_rm(id) |> 
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = F) |> 
+  step_mutate(across(contains("year"), as.character),
+              center_lat = case_when(
+                listing_location == "chicago" ~ 41.8839,
+                listing_location == "jersey city" ~ 40.7175,
+                listing_location == "washington dc" ~ 38.8951,
+                .default = NULL
+              ),
+              center_lon = case_when(
+                listing_location == "chicago" ~ -87.6316,
+                listing_location == "jersey city" ~ -74.0370,
+                listing_location == "washington dc" ~  -77.0364,
+                .default = NULL
+              ),
+              geo_dist = geosphere::distHaversine(
+                matrix(c(longitude, latitude), ncol = 2),
+                matrix(c(center_lon, center_lat), ncol = 2))
+              ) |>
+  step_rm(center_lat, center_lon) |>
+  step_kmeans(latitude, longitude, k = 10) |> 
+  step_novel(all_nominal_predictors(),
+             -c(amenities, host_about, description)) |>
+  step_unknown(first_review_year, last_review_year, host_since_year, 
+               host_location, new_level = "None") |> 
+  step_string2factor(all_nominal_predictors(),
+                     -c(amenities, host_about, description)) |>
+  step_impute_median(all_numeric_predictors(), 
+                     -c(starts_with("review"), host_response_rate,
+                        host_acceptance_rate)) |> 
+  step_impute_mode(all_nominal_predictors(), 
+                   -c(host_neighbourhood, amenities, host_about, 
+                      description)) |> 
+  step_impute_knn(starts_with("review"), host_response_rate,
+                  host_acceptance_rate, host_neighbourhood,
+                  impute_with = 
+                    imp_vars(all_predictors(),
+                             -c(amenities, host_about, description))) |> 
+  step_tokenize(amenities, host_about, description) |> 
+  step_stopwords(description, host_about) |>
+  step_tokenfilter(amenities, max_tokens = 200) |>
+  step_tokenfilter(description, max_tokens = 75) |>
+  step_tokenfilter(host_about, max_tokens = 50 ) |>
+  step_tfidf(amenities, host_about, description, sparse = "no") |> 
+  step_zv(all_predictors())
+
+save(recipe_tree_lightgbm_geo, 
+     file = "attempt_2/recipes/recipe_tree_lightgbm_geo.rda")
+
+# Lightgbm recipe 7
+
+recipe_tree_lightgbm_ratio <- recipe(price ~., data = airbnb_train) |> 
+  step_rm(id) |> 
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = F) |> 
+  step_mutate(across(contains("year"), as.character),
+              baths_per_accom = bathrooms / accommodates,
+              beds_per_accom = beds / accommodates,
+              amenity_density = num_amenities / accommodates) |>
+  step_novel(all_nominal_predictors(),
+             -c(amenities, host_about, description)) |>
+  step_unknown(first_review_year, last_review_year, host_since_year, 
+               host_location, new_level = "None") |> 
+  step_string2factor(all_nominal_predictors(),
+                     -c(amenities, host_about, description)) |>
+  step_impute_median(all_numeric_predictors(), 
+                     -c(starts_with("review"), host_response_rate,
+                        host_acceptance_rate)) |> 
+  step_impute_mode(all_nominal_predictors(), 
+                   -c(host_neighbourhood, amenities, host_about, 
+                      description)) |> 
+  step_impute_knn(starts_with("review"), host_response_rate,
+                  host_acceptance_rate, host_neighbourhood,
+                  impute_with = 
+                    imp_vars(all_predictors(),
+                             -c(amenities, host_about, description))) |> 
+  step_tokenize(amenities, host_about, description) |> 
+  step_stopwords(description, host_about) |>
+  step_tokenfilter(amenities, max_tokens = 200) |>
+  step_tokenfilter(description, max_tokens = 75) |>
+  step_tokenfilter(host_about, max_tokens = 50 ) |>
+  step_tfidf(amenities, host_about, description, sparse = "no") |> 
+  step_zv(all_predictors())
+
+save(recipe_tree_lightgbm_ratio, 
+     file = "attempt_2/recipes/recipe_tree_lightgbm_ratio.rda")
+
+# Lightgbm recipe 8
+
+recipe_tree_lightgbm_all <- recipe(price ~., data = airbnb_train) |>
+  step_rm(id) |>
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = F) |>
+  step_mutate(across(contains("year"), as.character)) |>
+  step_tokenize(amenities, host_about, description) |> 
+  step_stopwords(description, host_about) |>
+  step_tokenfilter(amenities, max_tokens = 200) |>
+  step_tokenfilter(description, max_tokens = 75) |>
+  step_tokenfilter(host_about, max_tokens = 50 ) |>
+  step_tfidf(amenities, host_about, description, sparse = "yes") |>
+  step_novel(all_nominal_predictors()) |>
+  step_string2factor(all_nominal_predictors()) |>
+  step_lencode_glm(neighbourhood_cleansed, property_type, 
+                   outcome = vars(price)) |>
+  step_integer(all_nominal_predictors()) |>
+  step_zv(all_predictors())
+
+save(recipe_tree_lightgbm_all,
+     file = "attempt_2/recipes/recipe_tree_lightgbm_all.rda")
+
+# lightgbm recipe 9
+
+recipe_tree_lightgbm_oa <- recipe(price ~., data = airbnb_train) |>
+  step_rm(id, host_about, description) |>
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = F) |>
+  step_mutate(across(contains("year"), as.character)) |>
+  step_novel(all_nominal_predictors(), -amenities) |>
+  step_tokenize(amenities) |>
+  step_tokenfilter(amenities, max_tokens = 200) |>
+  step_tfidf(amenities, sparse = "yes") |>
+  step_string2factor(all_nominal_predictors()) |>
+  step_integer(all_nominal_predictors()) |>
+  step_zv(all_predictors())
+
+save(recipe_tree_lightgbm_oa,
+     file = "attempt_2/recipes/recipe_tree_lightgbm_oa.rda")
+
+# XGboost recipe 1
+
+recipe_tree_xg_na <- recipe(price ~., data = airbnb_train) |>
+  step_rm(id) |>
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = F) |>
+  step_mutate(across(contains("year"), as.character)) |>
+  step_novel(all_nominal_predictors(),
+             -c(amenities, host_about, description)) |>
+  step_tokenize(amenities, host_about, description) |>
+  step_stopwords(description, host_about) |>
+  step_tokenfilter(amenities, max_tokens = 200) |>
+  step_tokenfilter(description, max_tokens = 75) |>
+  step_tokenfilter(host_about, max_tokens = 50 ) |>
+  step_tfidf(amenities, host_about, description, sparse = "yes") |>
+  step_string2factor(all_nominal_predictors()) |>
+  step_unknown(all_nominal_predictors(), new_level = "Missing") |>
+  step_dummy(all_nominal_predictors(), one_hot = TRUE) |>
+  step_zv(all_predictors())
+
+save(recipe_tree_xg_na,
+     file = "attempt_2/recipes/recipe_tree_xg_na.rda")
+
+# Lightgbm recipe 10
+
+recipe_tree_lightgbm_geo2 <- recipe(price ~., data = airbnb_train) |>
+  step_rm(id) |>
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = F) |>
+  step_mutate(across(contains("year"), as.character),
+              center_lat = case_when(
+                listing_location == "chicago" ~ 41.8839,
+                listing_location == "jersey city" ~ 40.7175,
+                listing_location == "washington dc" ~ 38.8951,
+                .default = NULL
+              ),
+              center_lon = case_when(
+                listing_location == "chicago" ~ -87.6316,
+                listing_location == "jersey city" ~ -74.0370,
+                listing_location == "washington dc" ~  -77.0364,
+                .default = NULL
+              ),
+              geo_dist = geosphere::distHaversine(
+                matrix(c(longitude, latitude), ncol = 2),
+                matrix(c(center_lon, center_lat), ncol = 2))
+  ) |>
+  step_rm(center_lat, center_lon) |>
+  step_novel(all_nominal_predictors(),
+             -c(amenities, host_about, description)) |>
+  step_tokenize(amenities, host_about, description) |>
+  step_stopwords(description, host_about) |>
+  step_tokenfilter(amenities, max_tokens = 200) |>
+  step_tokenfilter(description, max_tokens = 75) |>
+  step_tokenfilter(host_about, max_tokens = 50 ) |>
+  step_tfidf(amenities, host_about, description, sparse = "yes") |>
+  step_string2factor(all_nominal_predictors()) |>
+  step_integer(all_nominal_predictors()) |>
+  step_zv(all_predictors())
+
+save(recipe_tree_lightgbm_geo2, 
+     file = "attempt_2/recipes/recipe_tree_lightgbm_geo2.rda")
+
+# lightgbm recipe 11
+
+recipe_tree_lightgbm_oa2 <- recipe(price ~., data = airbnb_train) |>
+  step_rm(id, host_about, description) |>
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = F) |>
+  step_mutate(across(contains("year"), as.character)) |>
+  step_novel(all_nominal_predictors(), -amenities) |>
+  step_tokenize(amenities) |>
+  step_tokenfilter(amenities, max_tokens = 400) |>
+  step_tfidf(amenities, sparse = "yes") |>
+  step_string2factor(all_nominal_predictors()) |>
+  step_integer(all_nominal_predictors()) |>
+  step_zv(all_predictors())
+
+save(recipe_tree_lightgbm_oa2,
+     file = "attempt_2/recipes/recipe_tree_lightgbm_oa2.rda")
+
+# Lightgbm recipe 12
+
+recipe_tree_lightgbm_cor <- recipe(price ~., data = airbnb_train) |>
+  step_rm(id) |>
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = F) |>
+  step_mutate(across(contains("year"), as.character)) |>
+  step_novel(all_nominal_predictors(),
+             -c(amenities, host_about, description)) |>
+  step_tokenize(amenities, host_about, description) |>
+  step_stopwords(description, host_about) |>
+  step_tokenfilter(amenities, max_tokens = 200) |>
+  step_tokenfilter(description, max_tokens = 75) |>
+  step_tokenfilter(host_about, max_tokens = 50 ) |>
+  step_tfidf(amenities, host_about, description, sparse = "yes") |>
+  step_string2factor(all_nominal_predictors()) |>
+  step_integer(all_nominal_predictors()) |>
+  step_zv(all_predictors()) |> 
   step_corr(all_predictors()) 
 
-save(recipe_mars, file = here("attempt_1/recipes/recipe_mars.rda"))
+save(recipe_tree_lightgbm_cor,
+     file = "attempt_2/recipes/recipe_tree_lightgbm_cor.rda")
 
-recipe_mars_yj <- recipe(price ~., data = airbnb_train) |> 
-  step_rm(any_of(!!(var_rm_lasso))) |> 
-  step_novel(all_nominal_predictors()) |> 
-  step_string2factor(all_nominal_predictors()) |> 
-  step_impute_knn(review_scores_location) |> 
-  step_impute_median(all_numeric_predictors()) |> 
-  step_impute_mode(all_nominal_predictors()) |> 
-  step_YeoJohnson(bedrooms, accomodates, host_total_listings_count,
-                  calculated_host_listings_count_entire_homes) |> 
-  step_dummy(all_nominal_predictors()) |> 
-  step_nzv(all_predictors()) |> 
-  step_corr(all_predictors()) 
+# Lightgbm recipe 13
 
-save(recipe_mars_yj, file = here("attempt_1/recipes/recipe_mars_yj.rda"))
+recipe_tree_lightgbm_len <- recipe(price ~., data = airbnb_train) |>
+  step_rm(id) |>
+  step_date(host_since, first_review, last_review, features = "year",
+            keep_original_cols = F) |>
+  step_mutate(across(contains("year"), as.character)) |>
+  step_novel(all_nominal_predictors(),
+             -c(amenities, host_about, description)) |>
+  step_tokenize(amenities, host_about, description) |>
+  step_stopwords(description, host_about) |>
+  step_tokenfilter(amenities, max_tokens = 200) |>
+  step_tokenfilter(description, max_tokens = 75) |>
+  step_tokenfilter(host_about, max_tokens = 50 ) |>
+  step_tfidf(amenities, host_about, description, sparse = "yes") |>
+  step_string2factor(all_nominal_predictors()) |>
+  step_lencode_mixed(host_neighbourhood, neighbourhood_cleansed,
+                   property_type,  room_type, host_location, 
+                   listing_location,
+                   outcome = vars(price)) |>
+  step_integer(all_nominal_predictors()) |>
+  step_zv(all_predictors())
 
-# Neural network recipe --
-
-recipe_nn <- recipe(price ~., data = airbnb_train) |> 
-  step_rm(any_of(!!(var_rm_lasso))) |> 
-  step_novel(all_nominal_predictors()) |> 
-  step_string2factor(all_nominal_predictors()) |> 
-  step_impute_knn(review_scores_location) |> 
-  step_impute_median(all_numeric_predictors()) |> 
-  step_impute_mode(all_nominal_predictors()) |> 
-  step_dummy(all_nominal_predictors(), one_hot = T) |> 
-  step_nzv(all_predictors()) |> 
-  step_corr(all_predictors()) |> 
-  step_normalize(all_predictors())
-
-save(recipe_nn, file = here("attempt_1/recipes/recipe_nn.rda"))
-
-recipe_nn_yj <- recipe(price ~., data = airbnb_train) |> 
-  step_rm(any_of(!!(var_rm_lasso))) |> 
-  step_novel(all_nominal_predictors()) |> 
-  step_string2factor(all_nominal_predictors()) |> 
-  step_impute_knn(review_scores_location) |> 
-  step_impute_median(all_numeric_predictors()) |> 
-  step_impute_mode(all_nominal_predictors()) |> 
-  step_YeoJohnson(bedrooms, accomodates, host_total_listings_count,
-                  calculated_host_listings_count_entire_homes) |> 
-  step_dummy(all_nominal_predictors(), one_hot = T) |> 
-  step_nzv(all_predictors()) |> 
-  step_corr(all_predictors()) |> 
-  step_normalize(all_predictors())
-
-save(recipe_nn_yj, file = here("attempt_1/recipes/recipe_nn_yj.rda"))
-
+save(recipe_tree_lightgbm_len,
+     file = "attempt_2/recipes/recipe_tree_lightgbm_len.rda")

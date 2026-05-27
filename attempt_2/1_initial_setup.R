@@ -13,16 +13,15 @@ test <- read_csv("data/test.csv")
 ## Cleaning ----
 
 airbnb_train <- data |> 
-  select(-c(description, has_availability)) |>
+  select(-c(has_availability)) |>
   mutate(
     price = parse_number(price),
     across(where(is.character), ~na_if(.x, "N/A")),
     bathrooms_text = str_replace(bathrooms_text, "[H|h]alf-bath", "0.5"),
     bathrooms = as.numeric(str_remove_all(bathrooms_text, "[A-z]")),
-    has_reviews = factor(ifelse(number_of_reviews == 0, F, T)),
     bathrooms_text = NULL,
+    has_reviews = factor(ifelse(number_of_reviews == 0, F, T)),
     has_host_about = !is.na(host_about),
-    host_about = NULL,
     local_host = factor(case_when(
       str_detect(host_location, "I[L|l]") & 
         listing_location == "chicago" ~ "Yes",
@@ -33,12 +32,10 @@ airbnb_train <- data |>
       is.na(host_location) ~ "No information",
       .default = "No"
     )),
-    host_location = NULL,
     host_response_rate = parse_number(host_response_rate),
     host_acceptance_rate = parse_number(host_acceptance_rate),
     across(where(is.logical), as.factor),
     num_amenities = str_count(amenities, ",") + 1,
-    amenities = NULL,
     maximum_maximum_nights = ifelse(maximum_maximum_nights > 1125,
                                     1125, maximum_maximum_nights),
     minimum_maximum_nights = ifelse(minimum_maximum_nights > 1125,
@@ -52,15 +49,14 @@ airbnb_train <- data |>
 
 
 airbnb_test <- test |> 
-  select(-c(description, has_availability)) |>
+  select(-c(has_availability)) |>
   mutate(
     across(where(is.character), ~na_if(.x, "N/A")),
     bathrooms_text = str_replace(bathrooms_text, "[H|h]alf-bath", "0.5"),
     bathrooms = as.numeric(str_remove_all(bathrooms_text, "[A-z]")),
-    has_reviews = factor(ifelse(number_of_reviews == 0, F, T)),
     bathrooms_text = NULL,
+    has_reviews = factor(ifelse(number_of_reviews == 0, F, T)),
     has_host_about = !is.na(host_about),
-    host_about = NULL,
     local_host = factor(case_when(
       str_detect(host_location, "I[L|l]") & 
         listing_location == "chicago" ~ "Yes",
@@ -71,12 +67,10 @@ airbnb_test <- test |>
       is.na(host_location) ~ "No information",
       .default = "No"
     )),
-    host_location = NULL,
     host_response_rate = parse_number(host_response_rate),
     host_acceptance_rate = parse_number(host_acceptance_rate),
     across(where(is.logical), as.factor),
     num_amenities = str_count(amenities, ",") + 1,
-    amenities = NULL,
     maximum_maximum_nights = ifelse(maximum_maximum_nights > 1125,
                                     1125, maximum_maximum_nights),
     minimum_maximum_nights = ifelse(minimum_maximum_nights > 1125,

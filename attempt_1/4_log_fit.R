@@ -45,33 +45,3 @@ tictoc_log <- tibble(
 #saving
 save(log_fit, tictoc_log,
      file = "attempt_1/results/log_fit.rda")
-
-# #creating yj wkflow-----
-# log_wkflow_yj <- workflow() |> 
-#   add_model(log_spec) |> 
-#   add_recipe(recipe_logistic_yj)
-# 
-# #fitting resamples
-# tic.clearlog() # clear log
-# tic("logistic-model-YJ") # start clock
-# 
-# log_fit_yj <- fit_resamples(
-#   log_wkflow_yj,
-#   resamples = airbnb_folds,
-#   control = control_resamples(save_workflow = TRUE)
-# )
-# 
-# toc(log = TRUE)
-# 
-# # Extract runtime info
-# time_log <- tic.log(format = FALSE)
-# 
-# tictoc_log_yj <- tibble(
-#   model = time_log[[1]]$msg,
-#   start_time = time_log[[1]]$tic,
-#   end_time = time_log[[1]]$toc,
-#   runtime = end_time - start_time
-# )
-# #saving
-# save(log_fit_yj, tictoc_log_yj,
-#      file = "attempt_1/results/log_fit_yj.rda")

@@ -1,0 +1,165 @@
+---
+title: "Predicting Airbnb Superhost Status"
+subtitle: |
+  | Classification prediction problem
+  | Data Science 3 with R (STAT 301-3)
+author: "Ismail Abuelenein"
+pagetitle: "Classification Ismail Abuelenein"
+date: today
+
+format:
+  html:
+    toc: true
+    toc-depth: 4
+    toc-location: left
+    embed-resources: true
+    link-external-newwindow: true
+
+execute:
+  warning: false
+
+from: markdown+emoji
+reference-location: margin
+citation-location: margin
+---
+
+```{r}
+#| echo: FALSE
+#| label: Loading-pkgs-obj
+
+#packages
+library(here)
+library(tidyverse)
+library(tidymodels)
+
+#objects
+load(here("attempt_2/results/tune_bt_lightgbm_tt.rda"))
+load(here("attempt_2/results/tune_bt_lightgbm_na2.rda"))
+
+```
+
+::: {.callout-tip icon="false"}
+## Github Repo Link
+
+<https://github.com/stat301-3-2026-spring/classification-prediction-problem-Ismabu.git>
+:::
+
+## Introduction
+
+This report presents a predictive modeling study aimed at classifying Airbnb superhost status (superhost vs not superhost) using features of Airbnb listings and host information across the cities of Chicago, Jersey City, and Washington D.C as of September 2025[^1]. The primary objective was to identify models and preprocessing strategies that best predict superhost classification and perform better than the given benchmark of an ROC AUC of 0.955.
+
+[^1]: [Kaggle Data Link](https://www.kaggle.com/competitions/classification-spring-2026-airbnb-superhost/data)
+
+## Model Building
+
+::: {.callout-important icon=false}
+## Disclaimer
+I had worked with a very similar dataset for the Airbnb regression problem before working on the classification problem, so I already had a good idea of the models that would work best and much of the preprocessing remained the same. This immediately resulted in a model that met the benchmark.
+:::
+
+### Data Cleaning and Preprocessing
+
+A skim of the data was conducted which highlighted a number of issues and opportunities. A few character variables were converted to numeric through parsing values or manually re-encoding the data, meanwhile, logical variables were converted to factors. Additionally, the target variable was converted to a factor with discrete Yes and No levels. Finally, a few variables were extracted from existing data, missingness was better encoded, and severe outliers were cleaned. The training dataset was then resampled using cross-validation resampling with 5 folds and 3 repeats.
+
+### Model Selection
+
+Through trial an error during my first attempt of the regression problem, I found that tree based models performed significantly better than the rest. I then tested boosted trees using both XGboost and LightGBM engines, and found that the LightGBM models were performing slightly better. For this reason, I focused on LightGBM models for both the regression and classification problems.
+
+### Model One: LightGBM Boosted Tree Tokens Tuned (TT)
+
+In this section, I will discuss the making of the LightGBM TT model. The purpose of this model is to fine tune the amount of words extracted from the variables that describe the listing and the host. The information gained from this model is used to improve the subsequent model that will be discussed later. 
+
+
+#### Feature Engineering
+
+The feature engineering is a reflection of what I found worked best on a very similar dataset used for the regression problem. This included extracting year from several date variables, tokenizing the description variables, filtering stop words from the more paragraph type description variables, calculating term frequency-inverse of document frequency and saving into a sparse matrix, not imputing any missingness, converting all remaining character variables to factors and then encoding levels as integers but not dummy encoding, and removing zero variance variables. The key part of this recipe, which gives the model its name, is that it tunes the amount of words (tokens) kept for each of the description variables, more on this in the following section. These decisions were based off the model type being used, which is lightgbm. Lightgbm boosted trees are able to natively handle factors without dummy encoding as well as missing values. Due to this, any additional imputation or encoding may have reduced the model's performance. Additionally, tokenizing the text variables and evaluating them via TF-IDF allowed for an automation of finding important identifier words in the description of the airbnb whether about certain amenities available or any other information that can help the model better predict price. 
+
+#### Tuning
+
+This model tuned 5 hyperparameters as well as the number of tokens from each of the description variables for a total of 8 tuned parameters. The number of predictors randomly sampled at each split (mtry) was tuned over a range from 5 to 100, the minimum number of observations required in a node for further splitting (min_n) was tuned from 2 to 40, The rate at which controls each tree contributes to the overall model (learn_rate) was tuned over a range from -3 to -0.5 on a log10 scale, the total number of trees generated was tuned from 750 to 3250, and the maximum number of splits allowed for each individual tree (tree_depth) was tuned from 5 to 10. Additionally, the number of words (tokens) extracted from each description type variable was tuned for each variable individually, with ranges from 25 to 250, 200, or 150 depending on the variable and its expected importance. A space-filling grid search was used with 50 different combinations, and an ANOVA selection race tuning technique was used for improved computation times. This method works by fitting each hyperparameter combination to a small number of resamples (3), comparing performance, and dropping any model whose performance is significantly worse than that of the best model using ANOVA, and repeating the process every 3 folds until the best model is selected. The results of the tuning process can be viewed in @fig-1 and @tbl-1.
+
+```{r}
+#| echo: FALSE
+#| label: fig-1
+#| fig-cap: LightGBM Boosted Tree Tokens Tuned Autoplot
+
+autoplot(tune_bt_lightgbm_tt, metric = "roc_auc")
+
+```
+
+```{r}
+#| echo: FALSE
+#| label: tbl-1
+#| tbl-cap: LightGBM Boosted Tree Tokens Tuned Best Parameters
+
+select_best(tune_bt_lightgbm_tt, metric = "roc_auc") |> 
+  select(-.config) |> 
+  knitr::kable()
+```
+
+Here we see that our best performing model had an mtry of 96, 1872 trees, a min_n of 9, tree depth of 10, learning rate of about -1 on the log 10 scale, 61 amenities tokens, 96 description tokens, and 107 host about tokens.
+
+### Model Two: LightGBM Boosted Tree No Imputation (NA)
+
+In this section, I will discuss the making of the LightGBM NA model. This model builds upon the tuning findings of previous models to improve performance.
+
+#### Feature Engineering
+
+The feature engineering for this model is near identical to that of the previously mention tokens tuned lightgbm model, the only difference being that the number of tokens for each of the description variables is a fixed number based off of the earlier findings of what values were best. 
+
+#### Tuning
+
+This model tuned 5 hyperparameters as well as setting one engine parameter. The number of predictors randomly sampled at each split (mtry) was tuned over a range from 50 to 200, the minimum number of observations required in a node for further splitting (min_n) was tuned from 2 to 40, The rate at which controls each tree contributes to the overall model (learn_rate) was tuned over a range from -3 to -0.5 on a log10 scale, the total number of trees generated was tuned from 750 to 3250, the maximum number of splits allowed for each individual tree (tree_depth) was tuned from 6 to 15, and finally the number of leaves or maximum terminal endpoints was set to 48. These changes in tuning ranges and engine parameters was informed by previous models' performances. A space-filling grid search was used with 50 different combinations, and an ANOVA selection race tuning technique was used for improved computation times. The results of the tuning process can be viewed in @fig-2 and @tbl-2.
+
+```{r}
+#| echo: FALSE
+#| label: fig-2
+#| fig-cap: LightGBM Boosted Tree No Imputation Autoplot
+
+autoplot(tune_bt_lightgbm_na2, metric = "roc_auc")
+```
+
+```{r}
+#| echo: FALSE
+#| label: tbl-2
+#| tbl-cap: LightGBM Boosted Tree No Imputation Best Parameters
+
+select_best(tune_bt_lightgbm_na2, metric = "roc_auc") |> 
+  select(-.config) |> 
+  knitr::kable()
+```
+
+Here we see that our best performing model had an mtry of 172, 3250 trees, a min_n of 16, tree depth of 13, learning rate of about -1.5 on the log 10 scale.
+
+### Model Results
+
+```{r}
+#| echo: FALSE
+#| label: tbl-3
+#| tbl-cap: Best model comparison
+
+model_results <- as_workflow_set(
+  bt_tt = tune_bt_lightgbm_tt,
+  bt_na2= tune_bt_lightgbm_na2
+)
+
+model_results |> 
+  collect_metrics() |>  
+  filter(.metric == "roc_auc") |>  
+  slice_max(mean, with_ties = F, by = wflow_id) |> 
+  arrange(desc(mean)) |> 
+  select(Model = wflow_id, 'ROC AUC' = mean, 'Std Error' = std_err) |> 
+  knitr::kable()
+```
+
+@tbl-3 
+
+## Conclusions
+
+These findings highlight the importance of model selection and preprocessing choices when working with high-dimensional clinical data. The study concludes that flexible, non-linear models are well suited for this type of prediction task and that preserving the richness of the original data may be more beneficial than aggressive dimensionality reduction; the best model was a boosted tree using a basic recipe.
+
+Future work may focus on optimizing model performance and incorporating additional data sources. Overall, this project demonstrates the potential of machine learning to provide meaningful insights and improve predictive accuracy in metastatic cancer outcome analysis.
+
+## Comment on Generative AI Use
+
+Generative AI was not used for any coding in this prediction problem, and occasionally used to proofread sentences or paragraphs. This entailed copying a written section into chatGPT and asking it to proofread, and then either pasting the output into the report or incorporating aspects of it.

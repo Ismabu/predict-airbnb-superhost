@@ -10,34 +10,32 @@ library(tidyverse)
 # Handle conflicts
 tidymodels_prefer()
 
+#loading objects
 load("attempt_2/data_vars/airbnb_split_folds.rda")
-# load("attempt_2/results/tune_bt_lightgbm.rda")
-# load("attempt_2/results/tune_bt_lightgbm_nn.rda")
-load("attempt_2/results/tune_bt_lightgbm_na.rda")
+load("attempt_2/results/tune_bt_lightgbm_tt.rda")
+load("attempt_2/results/tune_bt_lightgbm_na2.rda")
 
 
+### 2.0
+#finalizing wflow
+final_flow_bt_lgbm_tt <- extract_workflow(tune_bt_lightgbm_tt) |>
+  finalize_workflow(select_best(tune_bt_lightgbm_tt, metric = "roc_auc"))
 
-# ### 2.0
-# final_flow_bt_lgbm <- extract_workflow(tune_bt_lightgbm) |>
-#   finalize_workflow(select_best(tune_bt_lightgbm, metric = "mae"))
-# 
-# final_fit_bt_lgbm <- fit(final_flow_bt_lgbm, airbnb_train)
-# 
-# save(final_fit_bt_lgbm, file = "attempt_2/results/final_fit_bt_lgbm.rda")
+#fitting to training set
+final_fit_bt_lgbm_tt <- fit(final_flow_bt_lgbm_tt, airbnb_train)
 
-### 2.0.3
-# final_flow_bt_lgbm_nn <- extract_workflow(tune_bt_lightgbm_nn) |>
-#   finalize_workflow(select_best(tune_bt_lightgbm, metric = "mae"))
-# 
-# final_fit_bt_lgbm_nn <- fit(final_flow_bt_lgbm_nn, airbnb_train)
-# 
-# save(final_fit_bt_lgbm_nn, file = "attempt_2/results/final_fit_bt_lgbm_nn.rda")
+#saving model
+save(final_fit_bt_lgbm_tt, file = "attempt_2/results/final_fit_bt_lgbm_tt.rda")
 
 ### 2.1.0
-final_flow_bt_lgbm_na <- extract_workflow(tune_bt_lightgbm_na) |>
-  finalize_workflow(select_best(tune_bt_lightgbm_na, metric = "mae"))
+#finalizing wflow
+final_flow_bt_lgbm_na2 <- extract_workflow(tune_bt_lightgbm_na2) |>
+  finalize_workflow(select_best(tune_bt_lightgbm_na2, metric = "roc_auc"))
 
-final_fit_bt_lgbm_na <- fit(final_flow_bt_lgbm_na, airbnb_train)
+#fitting to training set
+final_fit_bt_lgbm_na2 <- fit(final_flow_bt_lgbm_na2, airbnb_train)
 
-save(final_fit_bt_lgbm_na, file = "attempt_2/results/final_fit_bt_lgbm_na.rda")
+#saving model
+save(final_fit_bt_lgbm_na2, 
+     file = "attempt_2/results/final_fit_bt_lgbm_na2.rda")
 

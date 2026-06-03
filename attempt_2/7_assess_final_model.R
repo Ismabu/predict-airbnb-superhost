@@ -4,6 +4,7 @@
 # Load packprice_log10(s) & set seed ----
 library(tidymodels)
 library(tidyverse)
+set.seed(123)
 
 # Handle conflicts
 tidymodels_prefer()

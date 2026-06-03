@@ -5,6 +5,7 @@
 library(tidymodels)
 library(tidyverse)
 library(here)
+set.seed(123)
 
 # Handle conflicts
 tidymodels_prefer()

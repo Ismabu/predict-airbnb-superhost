@@ -1,7 +1,7 @@
 ---
 title: "Predicting Airbnb Superhost Status"
 subtitle: |
-  | Classification prediction problem
+  | Classification Prediction Problem
   | Data Science 3 with R (STAT 301-3)
 author: "Ismail Abuelenein"
 pagetitle: "Classification Ismail Abuelenein"
@@ -27,6 +27,8 @@ citation-location: margin
 #| echo: FALSE
 #| label: Loading-pkgs-obj
 
+options(scipen = 999)
+
 #packages
 library(here)
 library(tidyverse)
@@ -46,7 +48,7 @@ load(here("attempt_2/results/tune_bt_lightgbm_na2.rda"))
 
 ## Introduction
 
-This report presents a predictive modeling study aimed at classifying Airbnb superhost status (superhost vs not superhost) using features of Airbnb listings and host information across the cities of Chicago, Jersey City, and Washington D.C as of September 2025[^1]. The primary objective was to identify models and preprocessing strategies that best predict superhost classification and perform better than the given benchmark of an ROC AUC of 0.955.
+This report presents a predictive modeling study aimed at classifying Airbnb superhost status (superhost vs non-superhost) using listing and host characteristics from Airbnb properties located in Chicago, Jersey City, and Washington, D.C., as of September 2025[^1]. The primary objective was to identify modeling and preprocessing strategies capable of exceeding the benchmark ROC AUC of 0.955 on leaderboard test set evaluations.
 
 [^1]: [Kaggle Data Link](https://www.kaggle.com/competitions/classification-spring-2026-airbnb-superhost/data)
 
@@ -54,29 +56,53 @@ This report presents a predictive modeling study aimed at classifying Airbnb sup
 
 ::: {.callout-important icon=false}
 ## Disclaimer
-I had worked with a very similar dataset for the Airbnb regression problem before working on the classification problem, so I already had a good idea of the models that would work best and much of the preprocessing remained the same. This immediately resulted in a model that met the benchmark.
+Having previously worked with a highly similar Airbnb dataset for a regression problem, I already had a strong understanding of which modeling approaches were likely to perform well and which preprocessing strategies were effective. As a result, I was able to exceed the benchmark early in the modeling process.
 :::
 
 ### Data Cleaning and Preprocessing
 
-A skim of the data was conducted which highlighted a number of issues and opportunities. A few character variables were converted to numeric through parsing values or manually re-encoding the data, meanwhile, logical variables were converted to factors. Additionally, the target variable was converted to a factor with discrete Yes and No levels. Finally, a few variables were extracted from existing data, missingness was better encoded, and severe outliers were cleaned. The training dataset was then resampled using cross-validation resampling with 5 folds and 3 repeats.
+An initial exploratory review of the dataset identified several opportunities for cleaning and feature engineering. Existing variables were re-encoded appropriately for modeling. Several additional features were engineered from existing variables, such as whether the host appeared local to the listing city and the total number of listed amenities. Missing values represented by placeholder text were converted to proper missing values, and several highly extreme values in reservation related variables were capped to reduce the influence of implausible observations. Model evaluation was performed using five-fold cross-validation with three repeats.
 
 ### Model Selection
 
-Through trial an error during my first attempt of the regression problem, I found that tree based models performed significantly better than the rest. I then tested boosted trees using both XGboost and LightGBM engines, and found that the LightGBM models were performing slightly better. For this reason, I focused on LightGBM models for both the regression and classification problems.
+During model building on a similar Airbnb regression dataset, multiple model types were evaluated and tree-based methods significantly outperformed the rest. Based on these findings, boosted tree models were selected for further investigation. Both XGBoost and LightGBM implementations were tested, and LightGBM produced slightly stronger performance. Consequently, subsequent model development focused on LightGBM-based boosted tree models.
+
+The final two submissions were selected because they represented both strong predictive performance and differences in preprocessing strategy. The first model was designed to determine the optimal amount of textual information to retain from listing descriptions and host profiles, while the second model incorporated the insights gained from that analysis and focused on refining model complexity and tuning parameters. This progression allowed model development decisions to be guided by evidence rather than arbitrary choices.
 
 ### Model One: LightGBM Boosted Tree Tokens Tuned (TT)
 
-In this section, I will discuss the making of the LightGBM TT model. The purpose of this model is to fine tune the amount of words extracted from the variables that describe the listing and the host. The information gained from this model is used to improve the subsequent model that will be discussed later. 
-
-
 #### Feature Engineering
 
-The feature engineering is a reflection of what I found worked best on a very similar dataset used for the regression problem. This included extracting year from several date variables, tokenizing the description variables, filtering stop words from the more paragraph type description variables, calculating term frequency-inverse of document frequency and saving into a sparse matrix, not imputing any missingness, converting all remaining character variables to factors and then encoding levels as integers but not dummy encoding, and removing zero variance variables. The key part of this recipe, which gives the model its name, is that it tunes the amount of words (tokens) kept for each of the description variables, more on this in the following section. These decisions were based off the model type being used, which is lightgbm. Lightgbm boosted trees are able to natively handle factors without dummy encoding as well as missing values. Due to this, any additional imputation or encoding may have reduced the model's performance. Additionally, tokenizing the text variables and evaluating them via TF-IDF allowed for an automation of finding important identifier words in the description of the airbnb whether about certain amenities available or any other information that can help the model better predict price. 
+The feature engineering strategy was heavily informed by prior experimentation on the related regression problem. Date variables were transformed into year-based predictors, and text fields describing listings, amenities, and hosts were tokenized and converted into sparse TF-IDF matrices. Common stop words were removed from longer narrative text fields before transformation. Remaining categorical variables were converted into integer encodings rather than dummy variables, while no explicit imputation procedures were performed. Zero-variance predictors were subsequently removed. These decisions were motivated by the fact that LightGBM can natively accommodate missing values and categorical predictors. Introducing additional imputation or extensive encoding may have removed potentially informative signals from the data. The distinguishing characteristic of this model was the tuning of the number of retained words (tokens) from each text field. The goal was to determine how much textual information should be preserved while minimizing unnecessary dimensionality. Additionally, tokenizing the text variables and representing them using TF-IDF allowed the model to identify informative words associated with superhost status, including information related to amenities, host descriptions, and listing characteristics.
 
 #### Tuning
 
-This model tuned 5 hyperparameters as well as the number of tokens from each of the description variables for a total of 8 tuned parameters. The number of predictors randomly sampled at each split (mtry) was tuned over a range from 5 to 100, the minimum number of observations required in a node for further splitting (min_n) was tuned from 2 to 40, The rate at which controls each tree contributes to the overall model (learn_rate) was tuned over a range from -3 to -0.5 on a log10 scale, the total number of trees generated was tuned from 750 to 3250, and the maximum number of splits allowed for each individual tree (tree_depth) was tuned from 5 to 10. Additionally, the number of words (tokens) extracted from each description type variable was tuned for each variable individually, with ranges from 25 to 250, 200, or 150 depending on the variable and its expected importance. A space-filling grid search was used with 50 different combinations, and an ANOVA selection race tuning technique was used for improved computation times. This method works by fitting each hyperparameter combination to a small number of resamples (3), comparing performance, and dropping any model whose performance is significantly worse than that of the best model using ANOVA, and repeating the process every 3 folds until the best model is selected. The results of the tuning process can be viewed in @fig-1 and @tbl-1.
+This model tuned 5 hyperparameters as well as the number of tokens from each of the description variables for a total of 8 tuned parameters. Refer to @tbl-1 for explored ranges and optimal values. A space-filling grid search was used with 50 different combinations, and an ANOVA selection race tuning technique was used for improved computation times. This method works by fitting each hyperparameter combination to a small number of resamples (3), comparing performance, and dropping any model whose performance is significantly worse than that of the best model using ANOVA, and repeating the process every 3 folds until the best model is selected. The results of the tuning process can be viewed in @fig-1.
+
+```{r}
+#| echo: FALSE
+#| label: tbl-1
+#| tbl-cap: LightGBM Boosted Tree Tokens Tuned Tuning Ranges and Best Value
+
+select_best(tune_bt_lightgbm_tt, metric = "roc_auc") |> 
+  select(-.config) |> 
+  pivot_longer(
+    cols = everything(),
+    names_to = "Parameter",
+    values_to = "Best Value"
+  ) |> 
+  mutate(
+    Range = c("5 - 100","750 - 3250","2 - 40","5 - 10","-3 - -0.5 (log 10)","25 - 250","25 - 150","25 - 200"),
+    `Best Value` = ifelse(
+      Parameter == "learn_rate",
+      format(round(`Best Value`, 7)),
+      as.character(round(`Best Value`, 0))
+    ),
+    Description = c("# vars sampled at split","# of trees","min observations in node","max # splits per tree","contribution of each tree","# amenities words","# description words","# host about words")
+  ) |>
+  relocate(Range, .before = `Best Value`) |> 
+  knitr::kable()
+```
 
 ```{r}
 #| echo: FALSE
@@ -87,29 +113,40 @@ autoplot(tune_bt_lightgbm_tt, metric = "roc_auc")
 
 ```
 
-```{r}
-#| echo: FALSE
-#| label: tbl-1
-#| tbl-cap: LightGBM Boosted Tree Tokens Tuned Best Parameters
-
-select_best(tune_bt_lightgbm_tt, metric = "roc_auc") |> 
-  select(-.config) |> 
-  knitr::kable()
-```
-
-Here we see that our best performing model had an mtry of 96, 1872 trees, a min_n of 9, tree depth of 10, learning rate of about -1 on the log 10 scale, 61 amenities tokens, 96 description tokens, and 107 host about tokens.
-
 ### Model Two: LightGBM Boosted Tree No Imputation (NA)
-
-In this section, I will discuss the making of the LightGBM NA model. This model builds upon the tuning findings of previous models to improve performance.
 
 #### Feature Engineering
 
-The feature engineering for this model is near identical to that of the previously mention tokens tuned lightgbm model, the only difference being that the number of tokens for each of the description variables is a fixed number based off of the earlier findings of what values were best. 
+The feature engineering strategy for this model was nearly identical to that of the previous model. However, instead of tuning the number of retained tokens, fixed values were selected based on the results obtained from the first model (60 tokens for amenities, 100 for description, and 115 for host bio). This reduced computational complexity while preserving the amount of textual information that had previously demonstrated strong predictive value.
 
 #### Tuning
 
-This model tuned 5 hyperparameters as well as setting one engine parameter. The number of predictors randomly sampled at each split (mtry) was tuned over a range from 50 to 200, the minimum number of observations required in a node for further splitting (min_n) was tuned from 2 to 40, The rate at which controls each tree contributes to the overall model (learn_rate) was tuned over a range from -3 to -0.5 on a log10 scale, the total number of trees generated was tuned from 750 to 3250, the maximum number of splits allowed for each individual tree (tree_depth) was tuned from 6 to 15, and finally the number of leaves or maximum terminal endpoints was set to 48. These changes in tuning ranges and engine parameters was informed by previous models' performances. A space-filling grid search was used with 50 different combinations, and an ANOVA selection race tuning technique was used for improved computation times. The results of the tuning process can be viewed in @fig-2 and @tbl-2.
+This model tuned the same five hyperparameters as the TT model while additionally fixing the maximum number of terminal leaves (num_leaves) at 48 based on prior experimentation. Refer to @tbl-2 for explored ranges and optimal values. These modifications to the tuning ranges and engine parameters were informed by the performance of previous models. The results of the tuning process can be viewed in @fig-2.
+
+```{r}
+#| echo: FALSE
+#| label: tbl-2
+#| tbl-cap: LightGBM Boosted Tree No Imputation Tuning Ranges and Best Value
+
+select_best(tune_bt_lightgbm_na2, metric = "roc_auc") |> 
+  select(-.config) |> 
+  pivot_longer(
+    cols = everything(),
+    names_to = "Parameter",
+    values_to = "Best Value"
+  ) |> 
+  mutate(
+    Range = c("50 - 200","750 - 3250","2 - 40","6 - 15","-3 - -0.5 (log 10)"),
+    `Best Value` = ifelse(
+      Parameter == "learn_rate",
+      format(round(`Best Value`, 7)),
+      as.character(round(`Best Value`, 0))
+    ),
+    Description = c("# vars sampled at split","# of trees","min observations in node","max # splits per tree","contribution of each tree")
+  ) |>
+  relocate(Range, .before = `Best Value`) |> 
+  knitr::kable()
+```
 
 ```{r}
 #| echo: FALSE
@@ -119,19 +156,10 @@ This model tuned 5 hyperparameters as well as setting one engine parameter. The 
 autoplot(tune_bt_lightgbm_na2, metric = "roc_auc")
 ```
 
-```{r}
-#| echo: FALSE
-#| label: tbl-2
-#| tbl-cap: LightGBM Boosted Tree No Imputation Best Parameters
-
-select_best(tune_bt_lightgbm_na2, metric = "roc_auc") |> 
-  select(-.config) |> 
-  knitr::kable()
-```
-
-Here we see that our best performing model had an mtry of 172, 3250 trees, a min_n of 16, tree depth of 13, learning rate of about -1.5 on the log 10 scale.
 
 ### Model Results
+
+The two selected models exceeded the benchmark ROC AUC of 0.955 during cross-validation and also performed strongly on the public leaderboard. Their cross-validation performance is summarized in @tbl-3
 
 ```{r}
 #| echo: FALSE
@@ -139,8 +167,8 @@ Here we see that our best performing model had an mtry of 172, 3250 trees, a min
 #| tbl-cap: Best model comparison
 
 model_results <- as_workflow_set(
-  bt_tt = tune_bt_lightgbm_tt,
-  bt_na2= tune_bt_lightgbm_na2
+  tokens_tuned = tune_bt_lightgbm_tt,
+  no_imputation = tune_bt_lightgbm_na2
 )
 
 model_results |> 
@@ -152,14 +180,14 @@ model_results |>
   knitr::kable()
 ```
 
-@tbl-3 
+The no imputation model achieved the strongest overall performance, exceeding the tuned tokens model by approximately 0.002 ROC AUC, which exceeds one standard error and suggests a meaningful improvement despite the relatively modest differences between the two modeling strategies.
 
 ## Conclusions
 
-These findings highlight the importance of model selection and preprocessing choices when working with high-dimensional clinical data. The study concludes that flexible, non-linear models are well suited for this type of prediction task and that preserving the richness of the original data may be more beneficial than aggressive dimensionality reduction; the best model was a boosted tree using a basic recipe.
+This project developed and evaluated multiple boosted tree models for predicting Airbnb superhost status using listing characteristics, host information, and text-derived features. Prior experience with a related Airbnb regression dataset provided a strong starting point for model development and informed many of the preprocessing decisions explored throughout the project. The final two submitted models both exceeded the benchmark ROC AUC of 0.955 and demonstrated excellent predictive performance during cross-validation and on the public leaderboard as well. The tokens tuned model focused on optimizing the amount of information extracted from textual variables and host descriptions, while the no imputation model incorporated those findings and concentrated on refining model complexity through additional hyperparameter tuning. Among the two, the no imputation LightGBM model achieved the strongest validation performance with an ROC AUC of 0.9639. Overall, the modeling process successfully produced models that surpassed the project benchmark while highlighting the effectiveness of combining targeted feature engineering, text processing, and carefully tuned boosted tree models for Airbnb host classification tasks.
 
-Future work may focus on optimizing model performance and incorporating additional data sources. Overall, this project demonstrates the potential of machine learning to provide meaningful insights and improve predictive accuracy in metastatic cancer outcome analysis.
 
 ## Comment on Generative AI Use
 
-Generative AI was not used for any coding in this prediction problem, and occasionally used to proofread sentences or paragraphs. This entailed copying a written section into chatGPT and asking it to proofread, and then either pasting the output into the report or incorporating aspects of it.
+Generative AI was used for error debugging and occasionally used to proofread sentences or paragraphs. Error debugging entailed copying an error into chatGPT and using its explanation to try to find and fix the error in my code. Proofreading entailed copying a written section into chatGPT and asking it to proofread, and then either pasting the output into the report or incorporating aspects of it.
+

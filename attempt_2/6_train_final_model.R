@@ -6,6 +6,7 @@ library(tidymodels)
 library(textrecipes)
 library(bonsai)
 library(tidyverse)
+set.seed(123)
 
 # Handle conflicts
 tidymodels_prefer()
